@@ -546,7 +546,7 @@ def build_abnormal_matrix(res_df: pd.DataFrame) -> go.Figure:
                 row.get("test_method", "N/A")
             )
             cell_text = (f"{pre_text} → {dur_text} | "
-                         f"<i>p</i>={p_val:.3f}｜"
+                         f"<br><i>p</i>={p_val:.3f}｜"
                          f"{method_code}"
                         )
         elif status == "green":
