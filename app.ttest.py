@@ -647,7 +647,7 @@ def build_abnormal_matrix(res_df: pd.DataFrame) -> go.Figure:
             font=dict(size=18, family="Arial", color="black"),
         ),
         xaxis=dict(showgrid=False, zeroline=False, tickfont=dict(size=18, color="black")),
-        yaxis=dict(showgrid=False, zeroline=False, tickfont=dict(size=18, color="black")),
+        yaxis=dict(showgrid=False, zeroline=False, tickfont=dict(size=18, color="black"), categoryorder="array", categoryarray=items, autorange="reversed",),
     )
 
     return fig
