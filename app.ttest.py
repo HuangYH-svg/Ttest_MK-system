@@ -217,6 +217,103 @@ def validate_and_prepare_data(df: pd.DataFrame) -> pd.DataFrame:
     df = df.dropna(subset=["數值", "日期"])
     return df
 
+# =================
+# 2.4 讀取 Excel 自訂排序
+# =================
+
+def fixed_sort(values, order):
+    """
+    依指定順序排列。
+    未列入順序清單的項目排在最後。
+    """
+    values = list(pd.unique(pd.Series(values).dropna()))
+
+    order_map = {
+        name: idx for idx, name in enumerate(order)
+    }
+
+    return sorted(
+        values,
+        key=lambda x: (
+            order_map.get(x, len(order_map)),
+            str(x)
+        )
+    )
+
+
+def get_excel_order(excel_file, df):
+    """
+    優先讀取 Excel「順序」分頁。
+    若不存在，則使用預設排序。
+    """
+
+    # 預設排序：依名稱排序
+    default_stations = sorted(df["測站"].dropna().unique())
+    default_items = sorted(df["測項"].dropna().unique())
+
+    excel = pd.ExcelFile(excel_file, engine="openpyxl")
+
+    if "順序" not in excel.sheet_names:
+        return default_stations, default_items
+
+    order_df = pd.read_excel(
+        excel,
+        sheet_name="順序"
+    )
+
+    order_df.columns = (
+        order_df.columns.astype(str).str.strip()
+    )
+
+    # 讀取測站順序
+    if "測站" in order_df.columns:
+        station_order = (
+            order_df["測站"]
+            .dropna()
+            .astype(str)
+            .str.strip()
+            .tolist()
+        )
+
+        stations = fixed_sort(
+            df["測站"].unique(),
+            station_order
+        )
+    else:
+        stations = default_stations
+
+    # 讀取測項順序
+    if "測項" in order_df.columns:
+        item_order = (
+            order_df["測項"]
+            .dropna()
+            .astype(str)
+            .str.strip()
+            .replace({
+                "PM2.5": "PM₂.₅",
+                "PM10": "PM₁₀",
+                "NO2": "NO₂",
+                "SO2": "SO₂",
+                "CO2": "CO₂",
+                "O3": "O₃",
+                "NH3-N": "NH₃-N",
+                "NH4-N": "NH₄-N",
+                "NO2-N": "NO₂-N",
+                "NO3-N": "NO₃-N",
+                "PO4-P": "PO₄-P"
+            })
+            .tolist()
+        )
+
+        items = fixed_sort(
+            df["測項"].unique(),
+            item_order
+        )
+    else:
+        items = default_items
+
+    return stations, items
+
 # =========================================================
 # 3. 統計檢定
 # =========================================================
@@ -701,8 +798,34 @@ if mk is None:
     st.stop()
 
 try:
-    raw_df = pd.read_excel(uploaded_file, engine="openpyxl")
+    # 讀取 Excel
+    excel = pd.ExcelFile(
+        uploaded_file,
+        engine="openpyxl"
+    )
+
+    # 優先讀取「監測數據」分頁
+    if "監測數據" in excel.sheet_names:
+        raw_df = pd.read_excel(
+            excel,
+            sheet_name="監測數據"
+        )
+    else:
+        # 沒有指定分頁時，讀取第一個分頁
+        raw_df = pd.read_excel(
+            excel,
+            sheet_name=0
+        )
+
+    # 資料清理
     df = validate_and_prepare_data(raw_df)
+
+    # 讀取測站、測項排序
+    stations, items = get_excel_order(
+        excel,
+        df
+    )
+
 except Exception as exc:
     st.error(f"讀取或清理資料失敗：{exc}")
     st.stop()
@@ -711,8 +834,8 @@ if df.empty:
     st.warning("資料清理後無有效數據，請檢查 `數值`、`日期` 欄位。")
     st.stop()
 
-stations = sorted(df["測站"].dropna().unique())
-items = sorted(df["測項"].dropna().unique())
+#stations = sorted(df["測站"].dropna().unique())
+#items = sorted(df["測項"].dropna().unique())
 
 tab1, tab2 = st.tabs(["📊 施工前後差異檢定", "📈 Mann-Kendall 長期趨勢"])
 
